@@ -19,7 +19,7 @@
 # better to use -O0 in OPTIMIZATION in this case.
 
 PDF_LIB=paddlefish
-PDF_LIB_PATH=/root/parts/paddlefish/install/usr/lib/x86_64-linux-gnu/
+PDF_LIB_PATH=/root/parts/paddlefish/install/usr/lib/`arch`-linux-gnu/
 PDF_LIB_INCLUDE_PATH=/root/parts/paddlefish/install/usr/include/
 EXT_LIBS_DEFS=-DPADDLEFISH_USE_ZLIB
 CXX=g++-12
