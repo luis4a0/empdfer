@@ -23,7 +23,7 @@ PDF_LIB_PATH=/root/parts/paddlefish/install/usr/lib/x86_64-linux-gnu/
 PDF_LIB_INCLUDE_PATH=/root/parts/paddlefish/install/usr/include/
 EXT_LIBS_DEFS=-DPADDLEFISH_USE_ZLIB
 CXX=g++-12
-CXXPARAMS=-ansi ${EXT_LIBS_DEFS} -Wall -pedantic -std=c++17
+CXXPARAMS=${EXT_LIBS_DEFS} -Wall -pedantic -std=c++17
 OPTIMIZATION=-O3 -DNDEBUG
 EXT_LIBS=-lm -lz -ljpeg -lpng
 

@@ -29,6 +29,7 @@ add_compile_definitions(EMPDFER_VERSION_MINOR=${PROJECT_VERSION_MINOR})
 add_compile_definitions(EMPDFER_VERSION_PATCH=${PROJECT_VERSION_PATCH})
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED TRUE)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(EMPDFER_SOURCES create_page.cpp file_type.cpp matrix.cpp empdfer.cpp jpeg_file.cpp version.cpp)
 
@@ -59,7 +60,6 @@ if(EMPDFER_USE_PNG)
 endif(EMPDFER_USE_PNG)
 
 if(NOT MSVC)
-    add_compile_options(-ansi)
     add_compile_options(-Wall)
     add_compile_options(-pedantic)
 endif (NOT MSVC)
