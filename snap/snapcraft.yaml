@@ -28,12 +28,13 @@ confinement: strict # use 'strict' once you have the right plugs and slots
 parts:
   paddlefish:
     source: https://github.com/luis4a0/paddlefish.git
-    source-commit: d7a584f75d8344463da54b0ed3d16777d5bfff0c
+    source-branch: master
     plugin: cmake
     cmake-parameters:
     - -DCMAKE_CXX_COMPILER=/usr/bin/g++-12
     - -DCMAKE_BUILD_TYPE=Release
     - -DCMAKE_INSTALL_PREFIX=/usr
+    - -DCMAKE_INSTALL_LIBDIR=lib
     - -DPADDLEFISH_USE_ZLIB=ON
     - -DPADDLEFISH_USE_STB_IMAGE=OFF
     - -DPADDLEFISH_USE_STB_TRUETYPE=OFF
@@ -52,7 +53,7 @@ parts:
     - -DCMAKE_BUILD_TYPE=Release
     - -DCMAKE_INSTALL_PREFIX=/
     - -DPADDLEFISH_INCLUDE_DIR=/root/parts/paddlefish/install/usr/include
-    - -DPADDLEFISH_LIBRARY_RELEASE=/root/parts/paddlefish/install/usr/lib/x86_64-linux-gnu/libpaddlefish.so
+    - -DPADDLEFISH_LIBRARY_RELEASE=/root/parts/paddlefish/install/usr/lib/libpaddlefish.so
     - -DEMPDFER_USE_PNG=ON
     source: .
     build-packages:
