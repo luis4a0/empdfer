@@ -28,7 +28,7 @@ confinement: strict # use 'strict' once you have the right plugs and slots
 parts:
   paddlefish:
     source: https://github.com/luis4a0/paddlefish.git
-    source-commit: d7a584f75d8344463da54b0ed3d16777d5bfff0c
+    source-branch: master
     plugin: cmake
     cmake-parameters:
     - -DCMAKE_CXX_COMPILER=/usr/bin/g++-12
