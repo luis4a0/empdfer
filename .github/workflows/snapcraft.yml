@@ -1,0 +1,72 @@
+name: Build empdfer Snap
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+
+jobs:
+  build-snap:
+    name: build-snap (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Snapcraft and LXD
+        run: |
+          sudo snap install --classic snapcraft
+          sudo snap install lxd
+          sudo groupadd --force --system lxd
+          sudo usermod --append --groups lxd "$USER"
+          sudo lxd init --auto
+          # Docker's iptables rules on the runner block forwarding through the
+          # LXD bridge, so instance networking fails without this.
+          sudo iptables -P FORWARD ACCEPT
+
+      # sg applies the lxd group to this command; usermod alone does not
+      # affect the already-running shell.
+      - name: Build snap for ${{ matrix.arch }}
+        run: sg lxd -c "snapcraft pack"
+
+      - name: Set artifact name
+        id: setname
+        # Values reach the script as environment variables (data), never as
+        # shell code: a crafted tag name must not be able to execute commands.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMIT_SHA: ${{ github.sha }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          # Git allows characters (e.g. '|') that the artifact name validator
+          # rejects; keep only a safe subset so any valid tag uploads.
+          SAFE_REF=$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9._-' '-')
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            NAME="empdfer-pr-${PR_NUMBER}-${ARCH}-snapshot"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            NAME="empdfer-release-${SAFE_REF}-${ARCH}-snapshot"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_NAME" = "main" ]; then
+            NAME="empdfer-main-${COMMIT_SHA}-${ARCH}-snapshot"
+          else
+            NAME="empdfer-${COMMIT_SHA}-${ARCH}-snapshot"
+          fi
+          echo "ARTIFACT_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Upload snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: empdfer_*.snap
