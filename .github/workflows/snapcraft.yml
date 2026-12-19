@@ -1,0 +1,52 @@
+name: Build empdfer Snap
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+
+jobs:
+  build-snap:
+    name: build-snap (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Snapcraft and LXD
+        run: |
+          sudo snap install --classic snapcraft
+          sudo snap install lxd
+          sudo lxd init --auto
+
+      - name: Build snap for ${{ matrix.arch }}
+        run: snapcraft
+
+      - name: Set artifact name
+        id: setname
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            NAME="empdfer-pr-${{ github.event.pull_request.number }}-${{ matrix.arch }}-snapshot"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            NAME="empdfer-release-${{ github.ref_name }}-${{ matrix.arch }}-snapshot"
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            NAME="empdfer-main-${{ github.sha }}-${{ matrix.arch }}-snapshot"
+          else
+            NAME="empdfer-${{ github.sha }}-${{ matrix.arch }}-snapshot"
+          fi
+          echo "ARTIFACT_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Upload snap artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: empdfer_*.snap
