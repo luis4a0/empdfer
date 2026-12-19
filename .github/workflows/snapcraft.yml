@@ -41,15 +41,24 @@ jobs:
 
       - name: Set artifact name
         id: setname
+        # Values reach the script as environment variables (data), never as
+        # shell code: a crafted tag name must not be able to execute commands.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          COMMIT_SHA: ${{ github.sha }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            NAME="empdfer-pr-${{ github.event.pull_request.number }}-${{ matrix.arch }}-snapshot"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            NAME="empdfer-release-${{ github.ref_name }}-${{ matrix.arch }}-snapshot"
-          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            NAME="empdfer-main-${{ github.sha }}-${{ matrix.arch }}-snapshot"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            NAME="empdfer-pr-${PR_NUMBER}-${ARCH}-snapshot"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            NAME="empdfer-release-${REF_NAME}-${ARCH}-snapshot"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_NAME" = "main" ]; then
+            NAME="empdfer-main-${COMMIT_SHA}-${ARCH}-snapshot"
           else
-            NAME="empdfer-${{ github.sha }}-${{ matrix.arch }}-snapshot"
+            NAME="empdfer-${COMMIT_SHA}-${ARCH}-snapshot"
           fi
           echo "ARTIFACT_NAME=$NAME" >> "$GITHUB_ENV"
 
