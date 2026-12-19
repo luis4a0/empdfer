@@ -11,6 +11,7 @@ jobs:
     name: build-snap (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: amd64
@@ -26,10 +27,14 @@ jobs:
         run: |
           sudo snap install --classic snapcraft
           sudo snap install lxd
+          sudo groupadd --force --system lxd
+          sudo usermod --append --groups lxd "$USER"
           sudo lxd init --auto
 
+      # sg applies the lxd group to this command; usermod alone does not
+      # affect the already-running shell.
       - name: Build snap for ${{ matrix.arch }}
-        run: snapcraft
+        run: sg lxd -c "snapcraft pack"
 
       - name: Set artifact name
         id: setname
