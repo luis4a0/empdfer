@@ -30,6 +30,9 @@ jobs:
           sudo groupadd --force --system lxd
           sudo usermod --append --groups lxd "$USER"
           sudo lxd init --auto
+          # Docker's iptables rules on the runner block forwarding through the
+          # LXD bridge, so instance networking fails without this.
+          sudo iptables -P FORWARD ACCEPT
 
       # sg applies the lxd group to this command; usermod alone does not
       # affect the already-running shell.
