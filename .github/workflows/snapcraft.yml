@@ -51,10 +51,13 @@ jobs:
           COMMIT_SHA: ${{ github.sha }}
           ARCH: ${{ matrix.arch }}
         run: |
+          # Git allows characters (e.g. '|') that the artifact name validator
+          # rejects; keep only a safe subset so any valid tag uploads.
+          SAFE_REF=$(printf '%s' "$REF_NAME" | tr -c 'A-Za-z0-9._-' '-')
           if [ "$EVENT_NAME" = "pull_request" ]; then
             NAME="empdfer-pr-${PR_NUMBER}-${ARCH}-snapshot"
           elif [ "$REF_TYPE" = "tag" ]; then
-            NAME="empdfer-release-${REF_NAME}-${ARCH}-snapshot"
+            NAME="empdfer-release-${SAFE_REF}-${ARCH}-snapshot"
           elif [ "$EVENT_NAME" = "push" ] && [ "$REF_NAME" = "main" ]; then
             NAME="empdfer-main-${COMMIT_SHA}-${ARCH}-snapshot"
           else
