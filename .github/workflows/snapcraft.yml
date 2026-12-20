@@ -70,3 +70,139 @@ jobs:
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: empdfer_*.snap
+
+  smoke-ubuntu:
+    name: smoke (${{ matrix.os }})
+    needs: build-snap
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            arch: amd64
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-26.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+
+    steps:
+      - name: Download snap artifact
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-${{ matrix.arch }}-snapshot"
+          merge-multiple: true
+
+      - name: Install snap
+        run: |
+          sudo snap install --dangerous ./empdfer_*.snap
+          sudo snap connect empdfer:removable-media
+
+      - name: Smoke test
+        run: |
+          set +e
+          OUT=$(empdfer --version 2>&1)
+          RC=$?
+          set -e
+          echo "$OUT"
+          echo "$OUT" | grep -q "empdfer 0.9.0"
+          # --version prints to stderr and exits -3 by design
+          [ "$RC" -ne 0 ]
+
+          python3 -c "
+          # minimal 1x1 white PNG
+          import zlib, struct, binascii
+          def chunk(t,d): c=struct.pack('>I',len(d))+t+d+struct.pack('>I',binascii.crc32(t+d)&0xffffffff); return c
+          raw=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b'\x00\xff\xff\xff'))+chunk(b'IEND',b'')
+          open('test.png','wb').write(raw)
+          "
+          empdfer -i test.png -o out.pdf
+          test -s out.pdf
+          python3 -c "b=open('out.pdf','rb').read(); assert b.startswith(b'%PDF'), b[:8]"
+          echo "SMOKE_OK"
+
+  smoke-other:
+    name: smoke (${{ matrix.name }})
+    needs: build-snap
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: debian-13
+            image: images:debian/trixie/cloud
+          - name: fedora-44
+            image: images:fedora/44/cloud
+
+    steps:
+      - name: Download snap artifact
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-amd64-snapshot"
+          merge-multiple: true
+
+      - name: Install LXD
+        run: |
+          sudo snap install lxd
+          sudo lxd init --auto
+          sudo iptables -P FORWARD ACCEPT
+
+      - name: Launch ${{ matrix.name }} and install snapd
+        run: |
+          sudo lxc launch ${{ matrix.image }} target --config security.nesting=true
+          # wait for cloud-init/network
+          for i in $(seq 1 60); do
+            if sudo lxc exec target -- bash -lc 'getent hosts archive.ubuntu.com >/dev/null 2>&1 || getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts mirrors.fedoraproject.org >/dev/null 2>&1'; then
+              break
+            fi
+            sleep 2
+          done
+          sudo lxc exec target -- bash -lc '
+            set -e
+            if command -v apt-get >/dev/null 2>&1; then
+              apt-get update
+              apt-get install -y snapd squashfuse fuse3 python3 ca-certificates
+              systemctl enable --now snapd.socket || true
+            elif command -v dnf >/dev/null 2>&1; then
+              dnf install -y snapd squashfuse fuse python3 ca-certificates
+              systemctl enable --now snapd.socket || true
+              # Fedora may need the snapd seed/symlink
+              [ -e /snap ] || ln -s /var/lib/snapd/snap /snap || true
+            fi
+            # wait for snapd
+            for i in $(seq 1 60); do snap wait system seed.loaded && break || sleep 2; done
+            snap version
+          '
+
+      - name: Copy and install snap
+        run: |
+          SNAP=$(ls empdfer_*.snap)
+          sudo lxc file push "$SNAP" target/root/empdfer.snap
+          sudo lxc exec target -- bash -lc 'snap install --dangerous /root/empdfer.snap && snap connect empdfer:removable-media'
+
+      - name: Smoke test inside ${{ matrix.name }}
+        run: |
+          sudo lxc exec target -- bash -lc 'cat > /root/mkpng.py << "PY"
+          import zlib, struct, binascii
+          def chunk(t,d):
+              return struct.pack(">I",len(d))+t+d+struct.pack(">I",binascii.crc32(t+d)&0xffffffff)
+          raw=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b"\x00\xff\xff\xff"))+chunk(b"IEND",b"")
+          open("test.png","wb").write(raw)
+          PY
+          python3 /root/mkpng.py'
+          sudo lxc exec target -- bash -lc '
+            set -e
+            set +e
+            OUT=$(empdfer --version 2>&1)
+            RC=$?
+            set -e
+            echo "$OUT"
+            echo "$OUT" | grep -q "empdfer 0.9.0"
+            [ "$RC" -ne 0 ]
+            empdfer -i test.png -o out.pdf
+            test -s out.pdf
+            python3 -c "b=open(\"out.pdf\",\"rb\").read(); assert b.startswith(b\"%PDF\"), b[:8]"
+            echo "SMOKE_OK"
+          '
