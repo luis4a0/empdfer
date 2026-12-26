@@ -1,0 +1,84 @@
+name: Sanitizer CI
+
+on:
+  pull_request:
+  push:
+    branches: [core26, main]
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizer:
+    name: AddressSanitizer + UndefinedBehaviorSanitizer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout empdfer
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ zlib1g-dev libjpeg-dev libpng-dev
+
+      # Build and install Paddlefish with sanitizers, so empdfer links against
+      # an ASan/UBSan-instrumented library.
+      - name: Build Paddlefish with sanitizers
+        run: |
+          git clone --branch v0.9.14 --recurse-submodules https://github.com/luis4a0/paddlefish.git /tmp/paddlefish
+          cmake -S /tmp/paddlefish -B /tmp/pf-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/tmp/pf-install \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DPADDLEFISH_USE_ZLIB=ON \
+            -DPADDLEFISH_USE_STB_IMAGE=OFF \
+            -DPADDLEFISH_USE_STB_TRUETYPE=OFF \
+            -DPADDLEFISH_BUILD_EXAMPLES=OFF \
+            -DPADDLEFISH_BUILD_TESTS=OFF \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build /tmp/pf-build --parallel
+          cmake --install /tmp/pf-build
+
+      # Build empdfer with sanitizers against the instrumented Paddlefish.
+      - name: Build empdfer with sanitizers
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH=/tmp/pf-install \
+            -DPADDLEFISH_INCLUDE_DIR=/tmp/pf-install/include \
+            -DPADDLEFISH_LIBRARY_RELEASE=/tmp/pf-install/lib/libpaddlefish.so \
+            -DEMPDFER_USE_PNG=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build --parallel
+
+      # Smoke test under sanitizers: leak detection on, halt on UB.
+      - name: Run empdfer under sanitizers
+        run: |
+          python3 -c "
+          import zlib, struct, binascii
+          def chunk(t,d): c=struct.pack('>I',len(d))+t+d+struct.pack('>I',binascii.crc32(t+d)&0xffffffff); return c
+          raw=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b'\x00\xff\xff\xff'))+chunk(b'IEND',b'')
+          open('test.png','wb').write(raw)
+          "
+          set +e
+          LD_LIBRARY_PATH=/tmp/pf-install/lib \
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build/empdfer --version > version.out 2>&1
+          RC_VERSION=$?
+          LD_LIBRARY_PATH=/tmp/pf-install/lib \
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build/empdfer -i test.png -o out.pdf > convert.out 2>&1
+          RC_CONVERT=$?
+          set -e
+          echo "=== version output ===" && cat version.out
+          echo "=== version RC: $RC_VERSION ==="
+          echo "=== convert output ===" && cat convert.out
+          echo "=== convert RC: $RC_CONVERT ==="
+          echo "$(cat version.out)" | grep -q "empdfer 0.9.0"
+          [ "$RC_VERSION" -ne 0 ]
+          test -s out.pdf
+          python3 -c "b=open('out.pdf','rb').read(); assert b.startswith(b'%PDF'), b[:8]"
+          echo "SANITIZER_OK"
