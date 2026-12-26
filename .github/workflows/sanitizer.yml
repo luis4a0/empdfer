@@ -52,8 +52,8 @@ jobs:
             -DEMPDFER_USE_PNG=ON \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
             -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined -static-libsan" \
-            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined -static-libsan"
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined -static-libasan" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined -static-libasan"
           cmake --build build --parallel
 
       # Smoke test under sanitizers: leak detection on, halt on UB.
