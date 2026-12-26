@@ -185,18 +185,6 @@ paddlefish::PagePtr empdfer::png_page(const std::string& input_file,
 
     fclose(fp);
 
-    // Free the libpng structures and the image buffers. Image::add_image_bytes
-    // and Image::add_jpeg_image copy the pixel data, so the buffers owned by
-    // libpng can be released here.
-    if (plain)
-        free(image);            // image now points to plain_original (malloc)
-    else
-        png_free(png_ptr, image);  // image points to image_original (png_malloc)
-    png_free(png_ptr, plain);   // NULL if no alpha, image_original otherwise
-    free(mask);
-    free(row_pointers);
-    png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
-
     // Set the page size.
     p->set_mediabox(0, 0, MILIMETERS(page_x_mm), MILIMETERS(page_y_mm));
 
@@ -250,6 +238,18 @@ paddlefish::PagePtr empdfer::png_page(const std::string& input_file,
                 channels == 1 ? COLORSPACE_DEVICEGRAY :
                 COLORSPACE_DEVICERGB);
     }
+
+    // Free the libpng structures and the image buffers. Image::add_image_bytes
+    // and Image::add_jpeg_image copy the pixel data, so the buffers owned by
+    // libpng can be released here.
+    if (plain)
+        free(image);            // image now points to plain_original (malloc)
+    else
+        png_free(png_ptr, image);  // image points to image_original (png_malloc)
+    png_free(png_ptr, plain);   // NULL if no alpha, image_original otherwise
+    free(mask);
+    free(row_pointers);
+    png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
 
     return p;
 }
