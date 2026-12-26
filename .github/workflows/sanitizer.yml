@@ -65,8 +65,18 @@ jobs:
           raw=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b'\x00\xff\xff\xff'))+chunk(b'IEND',b'')
           open('test.png','wb').write(raw)
           "
-          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build/empdfer --version 2>&1 | grep -q "empdfer 0.9.0"
-          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build/empdfer -i test.png -o out.pdf
+          set +e
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build/empdfer --version > version.out 2>&1
+          RC_VERSION=$?
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 ./build/empdfer -i test.png -o out.pdf > convert.out 2>&1
+          RC_CONVERT=$?
+          set -e
+          echo "=== version output ===" && cat version.out
+          echo "=== version RC: $RC_VERSION ==="
+          echo "=== convert output ===" && cat convert.out
+          echo "=== convert RC: $RC_CONVERT ==="
+          echo "$(cat version.out)" | grep -q "empdfer 0.9.0"
+          [ "$RC_VERSION" -ne 0 ]
           test -s out.pdf
           python3 -c "b=open('out.pdf','rb').read(); assert b.startswith(b'%PDF'), b[:8]"
           echo "SANITIZER_OK"
