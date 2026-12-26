@@ -138,6 +138,7 @@ paddlefish::PagePtr empdfer::png_page(const std::string& input_file,
     unsigned char *image = (unsigned char*)png_malloc(
         png_ptr, y_size * x_size * bit_depth * channels * sizeof(png_bytep));
     unsigned char *mask = NULL;
+    unsigned char *plain = NULL;
 
     png_bytep* row_pointers = (png_bytep*)malloc(y_size * sizeof(png_bytep));
 
@@ -153,7 +154,7 @@ paddlefish::PagePtr empdfer::png_page(const std::string& input_file,
         std::cerr << "handling aplha" << std::endl;
         unsigned color_channels = channels - 1;
 
-        unsigned char *plain = (unsigned char*)malloc(
+        plain = (unsigned char*)malloc(
                 y_size * x_size * bit_depth * color_channels * sizeof(png_bytep));
 
         mask = (unsigned char*)malloc(
@@ -183,6 +184,18 @@ paddlefish::PagePtr empdfer::png_page(const std::string& input_file,
     //png_destroy_read_struct(&png_ptr, &info_ptr, &end_info);
 
     fclose(fp);
+
+    // Free the libpng structures and the image buffers. Image::add_image_bytes
+    // and Image::add_jpeg_image copy the pixel data, so the buffers owned by
+    // libpng can be released here.
+    if (plain)
+        free(image);            // image now points to plain_original (malloc)
+    else
+        png_free(png_ptr, image);  // image points to image_original (png_malloc)
+    png_free(png_ptr, plain);   // NULL if no alpha, image_original otherwise
+    free(mask);
+    free(row_pointers);
+    png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
 
     // Set the page size.
     p->set_mediabox(0, 0, MILIMETERS(page_x_mm), MILIMETERS(page_y_mm));
