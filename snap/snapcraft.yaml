@@ -28,7 +28,9 @@ confinement: strict # use 'strict' once you have the right plugs and slots
 parts:
   paddlefish:
     source: https://github.com/luis4a0/paddlefish.git
-    source-branch: master
+    # Pin to a released paddlefish tag so the snap is reproducible. Bump to
+    # v1.0.0 (and merge) when paddlefish 1.0.0 is published.
+    source-tag: v0.9.14
     plugin: cmake
     cmake-parameters:
     - -DCMAKE_BUILD_TYPE=Release
