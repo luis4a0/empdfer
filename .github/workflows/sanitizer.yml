@@ -3,7 +3,7 @@ name: Sanitizer CI
 on:
   pull_request:
   push:
-    branches: [core26, main]
+    branches: [main]
 
 permissions:
   contents: read
