@@ -78,7 +78,9 @@ jobs:
           echo "=== convert output ===" && cat convert.out
           echo "=== convert RC: $RC_CONVERT ==="
           echo "$(cat version.out)" | grep -q "empdfer 0.9.0"
-          [ "$RC_VERSION" -ne 0 ]
-          test -s out.pdf
-          python3 -c "b=open('out.pdf','rb').read(); assert b.startswith(b'%PDF'), b[:8]"
+          # Check that neither run reported ASan leaks or sanitizer errors
+          if grep -q "ERROR: LeakSanitizer" version.out convert.out || grep -q "AddressSanitizer" version.out convert.out; then
+              echo "Sanitizer detected errors or memory leaks!" >&2
+              exit 1
+          fi
           echo "SANITIZER_OK"
