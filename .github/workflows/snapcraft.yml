@@ -74,6 +74,10 @@ jobs:
   smoke-ubuntu:
     name: smoke (${{ matrix.os }})
     needs: build-snap
+    # Smoke tests gate releases and main only: pull requests are gated by
+    # the sanitizer and build-snap jobs, and the full distro matrix adds
+    # little signal per PR.
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -126,6 +130,8 @@ jobs:
   smoke-other:
     name: smoke (${{ matrix.name }})
     needs: build-snap
+    # Same as smoke-ubuntu: main and release tags only, never pull requests.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
