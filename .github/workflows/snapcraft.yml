@@ -71,9 +71,13 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}
           path: empdfer_*.snap
 
-  smoke-ubuntu:
-    name: smoke (${{ matrix.os }})
+  smoke-snap-ubuntu:
+    name: smoke-snap (${{ matrix.os }})
     needs: build-snap
+    # Smoke tests gate releases and main only: pull requests are gated by
+    # the sanitizer and build-snap jobs, and the full distro matrix adds
+    # little signal per PR.
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -123,9 +127,12 @@ jobs:
           python3 -c "b=open('out.pdf','rb').read(); assert b.startswith(b'%PDF'), b[:8]"
           echo "SMOKE_OK"
 
-  smoke-other:
-    name: smoke (${{ matrix.name }})
+  smoke-snap-other:
+    name: smoke-snap (${{ matrix.name }})
     needs: build-snap
+    # Same as smoke-snap-ubuntu: main and release tags only, never pull
+    # requests.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
