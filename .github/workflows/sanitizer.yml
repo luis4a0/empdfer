@@ -77,7 +77,10 @@ jobs:
           echo "=== version RC: $RC_VERSION ==="
           echo "=== convert output ===" && cat convert.out
           echo "=== convert RC: $RC_CONVERT ==="
-          echo "$(cat version.out)" | grep -q "empdfer 0.9.0"
+          # Expected version comes from CMakeLists.txt, the single source.
+          VER=$(sed -n 's/^[[:space:]]*VERSION \([0-9][0-9.]*\)$/\1/p' CMakeLists.txt | head -n 1)
+          test -n "$VER"
+          echo "$(cat version.out)" | grep -q "empdfer $VER"
           # Check that neither run reported ASan leaks or sanitizer errors
           if grep -q "ERROR: LeakSanitizer" version.out convert.out || grep -q "AddressSanitizer" version.out convert.out; then
               echo "Sanitizer detected errors or memory leaks!" >&2
