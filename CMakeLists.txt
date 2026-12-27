@@ -19,7 +19,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(empdfer
         DESCRIPTION "Embed images into a PDF"
-        VERSION 0.9.0
+        VERSION 0.9.1
         LANGUAGES CXX)
 
 option(EMPDFER_USE_PNG "Use libpng" ON)
