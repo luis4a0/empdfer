@@ -24,7 +24,7 @@ jobs:
       # an ASan/UBSan-instrumented library.
       - name: Build Paddlefish with sanitizers
         run: |
-          git clone --branch v0.9.14 --recurse-submodules https://github.com/luis4a0/paddlefish.git /tmp/paddlefish
+          git clone --branch v1.0.0 --recurse-submodules https://github.com/luis4a0/paddlefish.git /tmp/paddlefish
           cmake -S /tmp/paddlefish -B /tmp/pf-build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/tmp/pf-install \
