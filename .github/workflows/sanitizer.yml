@@ -83,4 +83,12 @@ jobs:
               echo "Sanitizer detected errors or memory leaks!" >&2
               exit 1
           fi
+          # The conversion must exit 0 and produce a non-empty PDF whose
+          # header declares a PDF document.
+          if [ "$RC_CONVERT" -ne 0 ]; then
+              echo "empdfer conversion failed with RC=$RC_CONVERT" >&2
+              exit 1
+          fi
+          test -s out.pdf
+          python3 -c "b=open('out.pdf','rb').read(); assert b.startswith(b'%PDF'), b[:8]"
           echo "SANITIZER_OK"
